@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   IndianRupee,
   CalendarClock,
@@ -14,6 +14,8 @@ import {
   X,
   RotateCcw,
   Lock,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../utils/api';
@@ -56,6 +58,8 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('table');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!userInfo || userInfo.role !== 'ADMIN') {
@@ -83,7 +87,7 @@ const Dashboard = () => {
     fetchDashboardData();
   }, [userInfo, navigate]);
 
-const handleStatusChange = async (bookingId, newStatus) => {
+  const handleStatusChange = async (bookingId, newStatus) => {
     try {
       await api.put(`/api/bookings/${bookingId}/status`, { status: newStatus });
       const updatedList = bookings.map((b) =>
@@ -105,6 +109,25 @@ const handleStatusChange = async (bookingId, newStatus) => {
       toast.success(labelMap[newStatus] || `Status updated to ${newStatus}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update status.');
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/api/products/${deleteTarget.product._id}`);
+      const updatedProducts = products.filter((p) => p._id !== deleteTarget.product._id);
+      setProducts(updatedProducts);
+      setStats((prev) =>
+        prev ? { ...prev, totalProducts: updatedProducts.length } : prev
+      );
+      toast.success(`"${deleteTarget.product.name}" removed from vault.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not delete piece.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -251,50 +274,66 @@ const handleStatusChange = async (bookingId, newStatus) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {products.map((product) => {
-            const vault = getProductVaultStatus(product);
-            return (
-              <div
-                key={product._id}
-                className="flex items-center gap-3.5 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#1F1B18] border border-stone-200/80 dark:border-stone-800"
-              >
-                <div className="w-14 h-14 rounded-lg bg-stone-200 dark:bg-stone-800 overflow-hidden flex-shrink-0">
-                  {product.images?.[0] ? (
-                    <img
-                      src={product.images[0]}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[10px] text-stone-400">
-                      No Img
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0 flex-grow">
-                  <p className="font-serif text-base font-semibold text-[#1C1917] dark:text-[#F5EFE6] truncate">
-                    {product.name}
-                  </p>
-                  <span
-                    className={`inline-block mt-1 text-[10px] uppercase tracking-[0.14em] font-bold px-2.5 py-0.5 rounded-full border ${
-                      vault.state === 'AVAILABLE'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                        : vault.state === 'PENDING'
-                        ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                        : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
-                    }`}
+        {products.length === 0 ? (
+          <div className="py-10 text-center rounded-xl bg-[#FAF7F2] dark:bg-[#1F1B18] border border-dashed border-stone-300 dark:border-stone-700">
+            <p className="text-sm text-stone-500 dark:text-stone-400">
+              No pieces in the vault yet. Click <span className="font-semibold text-[#7A1C24] dark:text-[#D4AF37]">+ Add New Piece</span> to add your bridal collection.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {products.map((product) => {
+              const vault = getProductVaultStatus(product);
+              return (
+                <div
+                  key={product._id}
+                  className="flex items-center gap-3.5 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#1F1B18] border border-stone-200/80 dark:border-stone-800 group"
+                >
+                  <div className="w-14 h-14 rounded-lg bg-stone-200 dark:bg-stone-800 overflow-hidden flex-shrink-0">
+                    {product.images?.[0] ? (
+                      <img
+                        src={product.images[0]}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[10px] text-stone-400">
+                        No Img
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-grow">
+                    <p className="font-serif text-base font-semibold text-[#1C1917] dark:text-[#F5EFE6] truncate">
+                      {product.name}
+                    </p>
+                    <span
+                      className={`inline-block mt-1 text-[10px] uppercase tracking-[0.14em] font-bold px-2.5 py-0.5 rounded-full border ${
+                        vault.state === 'AVAILABLE'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : vault.state === 'PENDING'
+                          ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                      }`}
+                    >
+                      {vault.label}
+                    </span>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate mt-1">
+                      {vault.detail}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ product, vault })}
+                    title={`Delete ${product.name}`}
+                    className="p-2 rounded-lg text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex-shrink-0"
                   >
-                    {vault.label}
-                  </span>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate mt-1">
-                    {vault.detail}
-                  </p>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Reservations Section */}
@@ -483,6 +522,66 @@ const handleStatusChange = async (bookingId, newStatus) => {
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#171412] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-xl font-semibold text-[#1C1917] dark:text-[#F5EFE6]">
+                    Remove Piece from Vault?
+                  </h3>
+                  <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
+                    Are you sure you want to permanently delete{' '}
+                    <span className="font-semibold text-[#1C1917] dark:text-[#F5EFE6]">
+                      {deleteTarget.product.name}
+                    </span>
+                    ? This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+
+              {deleteTarget.vault.state !== 'AVAILABLE' && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+                  <strong>Heads up:</strong> This piece currently shows status{' '}
+                  <span className="font-semibold">{deleteTarget.vault.label}</span> (
+                  {deleteTarget.vault.detail}).
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="px-4 py-2.5 rounded-full text-xs uppercase tracking-[0.14em] font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleDeleteProduct}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs uppercase tracking-[0.14em] font-bold bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{deleting ? 'Deleting...' : 'Yes, Delete'}</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
