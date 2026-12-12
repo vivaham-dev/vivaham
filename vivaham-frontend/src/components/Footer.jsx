@@ -47,9 +47,25 @@ const Footer = () => {
       </div>
 
       <div className="border-t border-stone-800/80 py-5 px-6">
-        <div className="max-w-7xl mx-auto flex justify-center sm:justify-between items-center text-xs text-stone-500">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-stone-500">
           <p>© {new Date().getFullYear()} VIVAHAM Bridal Rentals. All rights reserved.</p>
-          <p className="hidden sm:block text-stone-600">Handcrafted Heritage • Sanitized Luxury</p>
+
+          <a
+            href="https://varunkumar-s.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-stone-400 hover:text-stone-200 transition-colors group"
+            aria-label="Built by Varun Kumar S"
+          >
+            <span>Built by</span>
+            <img
+              src="/vks-logo.png"
+              alt="VKS"
+              className="h-5 w-auto object-contain opacity-90 group-hover:opacity-100 transition-opacity"
+            />
+          </a>
+
+          <p className="hidden md:block text-stone-600">Handcrafted Heritage • Sanitized Luxury</p>
         </div>
       </div>
     </footer>
